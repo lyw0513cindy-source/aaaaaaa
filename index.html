@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>각도 어림 훈련소 (Angle Guesser)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%);
+      --card-bg: rgba(30, 41, 59, 0.75);
+      --card-border: rgba(255, 255, 255, 0.1);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary: #6366f1;
+      --primary-hover: #4f46e5;
+      --accent-target: #10b981;
+      --accent-guess: #f59e0b;
+      --accent-diff: #ef4444;
+      --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg-gradient);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 24px 16px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 900px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 4px;
+    }
+
+    h1 {
+      font-size: 2.2rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, #a5b4fc, #38bdf8, #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+      letter-spacing: -0.5px;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+
+    /* Option Toolbar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(12px);
+      padding: 12px 18px;
+      border-radius: 16px;
+      box-shadow: var(--glass-shadow);
+    }
+
+    .tool-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    select, button, input {
+      font-family: inherit;
+    }
+
+    select {
+      background: rgba(15, 23, 42, 0.8);
+      color: var(--text-main);
+      border: 1px solid var(--card-border);
+      padding: 6px 12px;
+      border-radius: 8px;
+      outline: none;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+
+    .toggle-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-label input {
+      accent-color: var(--primary);
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+    }
+
+    /* Main Game Grid */
+    .game-grid {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 20px;
+    }
+
+    @media (max-width: 768px) {
+      .game-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(12px);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: var(--glass-shadow);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Canvas Area */
+    .canvas-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      max-height: 440px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 23, 42, 0.6);
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .canvas-badge {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--card-border);
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    /* Control & Result Panel */
+    .control-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      justify-content: space-between;
+    }
+
+    .input-section {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .input-label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .angle-input-box {
+      flex: 1;
+      position: relative;
+    }
+
+    .angle-input {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.9);
+      border: 2px solid rgba(99, 102, 241, 0.4);
+      color: #fff;
+      font-size: 1.6rem;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      padding: 10px 38px 10px 16px;
+      border-radius: 12px;
+      outline: none;
+      transition: all 0.2s;
+    }
+
+    .angle-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+    }
+
+    .deg-unit {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: 1.3rem;
+      font-weight: 600;
+      pointer-events: none;
+    }
+
+    .btn {
+      cursor: pointer;
+      border: none;
+      font-weight: 700;
+      border-radius: 12px;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-submit {
+      background: linear-gradient(135deg, var(--primary), #8b5cf6);
+      color: white;
+      padding: 0 22px;
+      font-size: 1rem;
+      box-shadow: 0 4px 15px rgba(99, 102, 241, 0.35);
+    }
+
+    .btn-submit:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(99, 102, 241, 0.5);
+    }
+
+    .btn-submit:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-next {
+      width: 100%;
+      padding: 12px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: white;
+      font-size: 1rem;
+      box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);
+      margin-top: 6px;
+    }
+
+    .btn-next:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.45);
+    }
+
+    /* Result Feedback Box */
+    .result-box {
+      background: rgba(15, 23, 42, 0.85);
+      border-radius: 14px;
+      padding: 16px;
+      border: 1px solid var(--card-border);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      animation: fadeIn 0.3s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .grade-badge {
+      font-size: 1.15rem;
+      font-weight: 800;
+      text-align: center;
+      padding: 6px 12px;
+      border-radius: 8px;
+      letter-spacing: -0.3px;
+    }
+
+    .grade-perfect { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid #10b981; }
+    .grade-great { background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid #0284c7; }
+    .grade-good { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid #d97706; }
+    .grade-try { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #dc2626; }
+
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      text-align: center;
+    }
+
+    .stat-card {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      padding: 8px 4px;
+      border-radius: 8px;
+    }
+
+    .stat-title {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .stat-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .val-target { color: var(--accent-target); }
+    .val-guess { color: var(--accent-guess); }
+    .val-diff { color: var(--accent-diff); }
+
+    /* Summary & History */
+    .stats-summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .summary-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .summary-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .summary-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+
+    /* History Table */
+    .history-card {
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    .history-card h3 {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(15, 23, 42, 0.6);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .history-item .diff-pill {
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 0.75rem;
+    }
+
+    /* Legend */
+    .canvas-legend {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      font-size: 0.8rem;
+      margin-top: 8px;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-color {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+    }
+
+    .key-tip {
+      font-size: 0.75rem;
+      color: #64748b;
+      text-align: center;
+      margin-top: 4px;
+    }
+
+    kbd {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 2px 5px;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      font-size: 0.7rem;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>🎯 각도 어림 훈련소</h1>
+    <p class="subtitle">화면에 표시된 각도를 보고 숫자를 맞춰보세요! 감각을 키워보세요.</p>
+  </header>
+
+  <!-- 설정 툴바 -->
+  <div class="toolbar">
+    <div class="tool-group">
+      <span>📐 모드:</span>
+      <select id="modeSelect">
+        <option value="standard">기본 모드 (10° ~ 170°)</option>
+        <option value="full">360° 전체 모드 (10° ~ 350°)</option>
+        <option value="acute">예각 집중 모드 (5° ~ 85°)</option>
+        <option value="obtuse">둔각 집중 모드 (95° ~ 175°)</option>
+      </select>
+    </div>
+
+    <div class="tool-group">
+      <label class="toggle-label">
+        <input type="checkbox" id="randomRotationToggle" checked>
+        <span>기준선 랜덤 회전 (난이도 UP)</span>
+      </label>
+    </div>
+
+    <div class="tool-group">
+      <label class="toggle-label">
+        <input type="checkbox" id="soundToggle" checked>
+        <span>효과음</span>
+      </label>
+    </div>
+  </div>
+
+  <!-- 메인 게임 영역 -->
+  <div class="game-grid">
+    <!-- 캔버스 영역 -->
+    <div class="card">
+      <div class="canvas-wrapper">
+        <div class="canvas-badge" id="canvasBadge">문제 #1</div>
+        <canvas id="angleCanvas" width="800" height="800"></canvas>
+      </div>
+
+      <div class="canvas-legend" id="canvasLegend" style="display: none;">
+        <div class="legend-item">
+          <div class="legend-color" style="background: var(--accent-target);"></div>
+          <span>실제 각도</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-color" style="background: var(--accent-guess);"></div>
+          <span>내 예측</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 컨트롤 & 결과 패널 -->
+    <div class="card control-panel">
+      <!-- 입력 폼 -->
+      <div class="input-section" id="inputSection">
+        <label class="input-label" for="angleInput">각도는 몇 도(°)일까요?</label>
+        <div class="input-row">
+          <div class="angle-input-box">
+            <input type="number" id="angleInput" class="angle-input" placeholder="예: 45" min="0" max="360" autofocus autocomplete="off">
+            <span class="deg-unit">°</span>
+          </div>
+          <button id="submitBtn" class="btn btn-submit">제출</button>
+        </div>
+        <div class="key-tip"><kbd>Enter</kbd> 키를 눌러 바로 제출할 수 있습니다.</div>
+      </div>
+
+      <!-- 결과 피드백 (제출 후 표시) -->
+      <div class="result-box" id="resultBox" style="display: none;">
+        <div class="grade-badge" id="gradeBadge">🎯 퍼펙트!</div>
+        
+        <div class="stat-row">
+          <div class="stat-card">
+            <div class="stat-title">실제 각도</div>
+            <div class="stat-val val-target" id="resTarget">45°</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-title">내 예측</div>
+            <div class="stat-val val-guess" id="resGuess">50°</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-title">오차 (차이)</div>
+            <div class="stat-val val-diff" id="resDiff">+5°</div>
+          </div>
+        </div>
+
+        <button id="nextBtn" class="btn btn-next">다음 문제 (Enter / Space) ➔</button>
+      </div>
+
+      <!-- 누적 통계 -->
+      <div class="stats-summary">
+        <div class="summary-item">
+          <span class="summary-label">시도 횟수</span>
+          <span class="summary-value" id="statAttempts">0회</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">평균 오차</span>
+          <span class="summary-value" id="statAvgDiff">0.0°</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">연속 정답(≤5°)</span>
+          <span class="summary-value" id="statStreak">0회</span>
+        </div>
+      </div>
+
+      <!-- 최근 기록 목록 -->
+      <div class="history-card">
+        <h3>
+          <span>최근 기록</span>
+          <button id="clearHistoryBtn" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:0.75rem;">초기화</button>
+        </h3>
+        <div class="history-list" id="historyList">
+          <div style="text-align:center; color: var(--text-muted); font-size:0.8rem; padding: 12px 0;">아직 기록이 없습니다.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 상태 변수
+  let currentTargetAngle = 0;
+  let baseRotationAngle = 0;
+  let isAnswered = false;
+  let roundNumber = 1;
+  let history = [];
+  let currentStreak = 0;
+
+  // DOM 엘리먼트
+  const canvas = document.getElementById('angleCanvas');
+  const ctx = canvas.getContext('2d');
+  const angleInput = document.getElementById('angleInput');
+  const submitBtn = document.getElementById('submitBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const inputSection = document.getElementById('inputSection');
+  const resultBox = document.getElementById('resultBox');
+  const modeSelect = document.getElementById('modeSelect');
+  const randomRotationToggle = document.getElementById('randomRotationToggle');
+  const soundToggle = document.getElementById('soundToggle');
+  const canvasLegend = document.getElementById('canvasLegend');
+  const canvasBadge = document.getElementById('canvasBadge');
+  const gradeBadge = document.getElementById('gradeBadge');
+  const resTarget = document.getElementById('resTarget');
+  const resGuess = document.getElementById('resGuess');
+  const resDiff = document.getElementById('resDiff');
+  const statAttempts = document.getElementById('statAttempts');
+  const statAvgDiff = document.getElementById('statAvgDiff');
+  const statStreak = document.getElementById('statStreak');
+  const historyList = document.getElementById('historyList');
+  const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+
+  // 웹 오디오 API 효과음 생성기
+  let audioCtx = null;
+  function getAudioContext() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) audioCtx = new AudioContext();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+    return audioCtx;
+  }
+
+  function playTone(freq, type, duration, delay = 0) {
+    if (!soundToggle.checked) return;
+    try {
+      const actx = getAudioContext();
+      if (!actx) return;
+      setTimeout(() => {
+        const osc = actx.createOscillator();
+        const gain = actx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, actx.currentTime);
+        gain.gain.setValueAtTime(0.15, actx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(actx.destination);
+        osc.start();
+        osc.stop(actx.currentTime + duration);
+      }, delay);
+    } catch(e) {}
+  }
+
+  function playResultSound(diff) {
+    if (diff === 0) {
+      // 팡파레
+      playTone(523.25, 'sine', 0.15, 0);   // C5
+      playTone(659.25, 'sine', 0.15, 120); // E5
+      playTone(783.99, 'sine', 0.15, 240); // G5
+      playTone(1046.50, 'sine', 0.35, 360);// C6
+    } else if (diff <= 3) {
+      playTone(587.33, 'sine', 0.12, 0);   // D5
+      playTone(880.00, 'sine', 0.25, 120); // A5
+    } else if (diff <= 8) {
+      playTone(440.00, 'sine', 0.15, 0);   // A4
+      playTone(554.37, 'sine', 0.2, 100);  // C#5
+    } else {
+      playTone(330, 'triangle', 0.15, 0);
+      playTone(280, 'triangle', 0.25, 120);
+    }
+  }
+
+  // 문제 생성
+  function generateNewQuestion() {
+    isAnswered = false;
+    const mode = modeSelect.value;
+    
+    // 모드별 각도 생성
+    if (mode === 'acute') {
+      currentTargetAngle = Math.floor(Math.random() * 81) + 5; // 5 ~ 85
+    } else if (mode === 'obtuse') {
+      currentTargetAngle = Math.floor(Math.random() * 81) + 95; // 95 ~ 175
+    } else if (mode === 'full') {
+      currentTargetAngle = Math.floor(Math.random() * 341) + 10; // 10 ~ 350
+    } else {
+      // standard (10 ~ 170)
+      currentTargetAngle = Math.floor(Math.random() * 161) + 10;
+    }
+
+    // 기준선 각도 (라디안)
+    if (randomRotationToggle.checked) {
+      baseRotationAngle = Math.random() * 2 * Math.PI;
+    } else {
+      baseRotationAngle = 0; // 가로 오른쪽 기준
+    }
+
+    // UI 상태 리셋
+    canvasBadge.textContent = `문제 #${roundNumber}`;
+    canvasLegend.style.display = 'none';
+    resultBox.style.display = 'none';
+    inputSection.style.display = 'flex';
+    angleInput.value = '';
+    angleInput.disabled = false;
+    submitBtn.disabled = false;
+    
+    drawCanvas();
+    setTimeout(() => angleInput.focus(), 50);
+  }
+
+  // 캔버스 그리기 함수
+  function drawCanvas(guessAngle = null) {
+    const w = canvas.width;
+    const h = canvas.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    const radius = Math.min(w, h) * 0.38;
+    const arcRadius = radius * 0.32;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // 배경 그리드 링 가이드 (은은한 가이드 원)
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 각도 라디안 계산
+    const targetRad = (currentTargetAngle * Math.PI) / 180;
+    const startAngle = baseRotationAngle;
+    const endAngle = baseRotationAngle - targetRad; // 반시계 방향(표준 수학 좌표계)
+
+    // 1. 결과 상태일 때 비교 영역 그리기
+    if (isAnswered && guessAngle !== null) {
+      const guessRad = (guessAngle * Math.PI) / 180;
+      const guessEndAngle = baseRotationAngle - guessRad;
+
+      // 정답 각도 부채꼴 영역 채우기
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, arcRadius * 1.5, startAngle, endAngle, true);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.18)';
+      ctx.fill();
+
+      // 예측 각도 부채꼴 영역 채우기
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, arcRadius * 1.2, startAngle, guessEndAngle, true);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.18)';
+      ctx.fill();
+
+      // 예측 각도 선 그리기 (주황 점선)
+      const gx = cx + radius * Math.cos(guessEndAngle);
+      const gy = cy + radius * Math.sin(guessEndAngle);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(gx, gy);
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 3.5;
+      ctx.setLineDash([6, 6]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 예측 각도 라벨
+      drawAngleText(cx, cy, arcRadius * 1.3, startAngle, guessEndAngle, `${guessAngle}° (예측)`, '#fbbf24');
+    } else {
+      // 문제 출제 상태: 각도 호(Arc) 표시
+      ctx.beginPath();
+      ctx.arc(cx, cy, arcRadius, startAngle, endAngle, true);
+      ctx.strokeStyle = 'rgba(99, 102, 241, 0.7)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // 작은 호 내부 은은한 채움
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, arcRadius, startAngle, endAngle, true);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(99, 102, 241, 0.08)';
+      ctx.fill();
+    }
+
+    // 2. 기준선 (Ray 1)
+    const r1x = cx + radius * Math.cos(startAngle);
+    const r1y = cy + radius * Math.sin(startAngle);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(r1x, r1y);
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    // 3. 목표 각도 선 (Ray 2)
+    const r2x = cx + radius * Math.cos(endAngle);
+    const r2y = cy + radius * Math.sin(endAngle);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(r2x, r2y);
+    ctx.strokeStyle = isAnswered ? '#10b981' : '#60a5fa';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    // 정답 텍스트 (결과 확인 시)
+    if (isAnswered) {
+      drawAngleText(cx, cy, arcRadius * 1.7, startAngle, endAngle, `${currentTargetAngle}° (실제)`, '#34d399');
+    }
+
+    // 4. 중심점(Vertex) 장식
+    ctx.beginPath();
+    ctx.arc(cx, cy, 7, 0, 2 * Math.PI);
+    ctx.fillStyle = '#6366f1';
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+
+  // 각도 텍스트 그리기 헬퍼
+  function drawAngleText(cx, cy, textRadius, a1, a2, text, color) {
+    let midAngle = (a1 + a2) / 2;
+    // 반시계 회전 보정
+    if (a1 < a2) {
+      midAngle += Math.PI;
+    }
+    const tx = cx + textRadius * Math.cos(midAngle);
+    const ty = cy + textRadius * Math.sin(midAngle);
+
+    ctx.save();
+    ctx.font = "bold 20px 'Pretendard', sans-serif";
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0,0,0,0.8)';
+    ctx.shadowBlur = 6;
+    ctx.fillText(text, tx, ty);
+    ctx.restore();
+  }
+
+  // 제출 처리 함수
+  function handleSubmit() {
+    if (isAnswered) return;
+
+    const val = angleInput.value.trim();
+    if (val === '') {
+      angleInput.focus();
+      return;
+    }
+
+    const guess = parseFloat(val);
+    if (isNaN(guess) || guess < 0 || guess > 360) {
+      alert('0도에서 360도 사이의 유효한 각도 숫자를 입력해주세요.');
+      angleInput.focus();
+      return;
+    }
+
+    isAnswered = true;
+    const diff = Math.abs(currentTargetAngle - guess);
+    const signedDiff = guess - currentTargetAngle;
+
+    // 통계 및 스트릭 갱신
+    if (diff <= 5) {
+      currentStreak++;
+    } else {
+      currentStreak = 0;
+    }
+
+    history.unshift({
+      round: roundNumber,
+      target: currentTargetAngle,
+      guess: guess,
+      diff: diff,
+      signedDiff: signedDiff
+    });
+
+    // 사운드 재생
+    playResultSound(diff);
+
+    // UI 업데이트
+    canvasLegend.style.display = 'flex';
+    inputSection.style.display = 'none';
+    resultBox.style.display = 'flex';
+
+    // 결과 수치 표시
+    resTarget.textContent = `${currentTargetAngle}°`;
+    resGuess.textContent = `${guess}°`;
+    
+    if (diff === 0) {
+      resDiff.textContent = `0° (정확!)`;
+      resDiff.style.color = '#10b981';
+    } else if (signedDiff > 0) {
+      resDiff.textContent = `+${diff}° (큼)`;
+      resDiff.style.color = '#ef4444';
+    } else {
+      resDiff.textContent = `-${diff}° (작음)`;
+      resDiff.style.color = '#38bdf8';
+    }
+
+    // 등급 뱃지
+    gradeBadge.className = 'grade-badge';
+    if (diff === 0) {
+      gradeBadge.classList.add('grade-perfect');
+      gradeBadge.textContent = '🎯 퍼펙트! 신의 눈 (오차 0°)';
+    } else if (diff <= 3) {
+      gradeBadge.classList.add('grade-perfect');
+      gradeBadge.textContent = `⭐ 완벽에 가까워요! (오차 ${diff}°)`;
+    } else if (diff <= 8) {
+      gradeBadge.classList.add('grade-great');
+      gradeBadge.textContent = `👏 훌륭한 어림이에요! (오차 ${diff}°)`;
+    } else if (diff <= 15) {
+      gradeBadge.classList.add('grade-good');
+      gradeBadge.textContent = `👍 괜찮아요! (오차 ${diff}°)`;
+    } else {
+      gradeBadge.classList.add('grade-try');
+      gradeBadge.textContent = `💡 조금 더 집중해볼까요? (오차 ${diff}°)`;
+    }
+
+    // 캔버스에 정답 & 예측 오버레이 표시
+    drawCanvas(guess);
+
+    // 통계 테이블 업데이트
+    updateStats();
+    updateHistoryUI();
+
+    roundNumber++;
+    setTimeout(() => nextBtn.focus(), 100);
+  }
+
+  function updateStats() {
+    statAttempts.textContent = `${history.length}회`;
+    const totalDiff = history.reduce((acc, cur) => acc + cur.diff, 0);
+    const avgDiff = (totalDiff / history.length).toFixed(1);
+    statAvgDiff.textContent = `${avgDiff}°`;
+    statStreak.textContent = `${currentStreak}회`;
+  }
+
+  function updateHistoryUI() {
+    if (history.length === 0) {
+      historyList.innerHTML = '<div style="text-align:center; color: var(--text-muted); font-size:0.8rem; padding: 12px 0;">아직 기록이 없습니다.</div>';
+      return;
+    }
+
+    historyList.innerHTML = history.slice(0, 10).map(item => {
+      let pillBg = '#ef4444';
+      let pillText = `#${item.round} | 정답: ${item.target}° / 입력: ${item.guess}°`;
+      if (item.diff === 0) pillBg = '#10b981';
+      else if (item.diff <= 3) pillBg = '#059669';
+      else if (item.diff <= 8) pillBg = '#0284c7';
+      else if (item.diff <= 15) pillBg = '#d97706';
+
+      const diffDisplay = item.diff === 0 ? '0° 오차' : `${item.diff}° 차이`;
+
+      return `
+        <div class="history-item">
+          <span>${pillText}</span>
+          <span class="diff-pill" style="background:${pillBg}; color:#fff;">${diffDisplay}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // 이벤트 리스너
+  submitBtn.addEventListener('click', handleSubmit);
+  nextBtn.addEventListener('click', generateNewQuestion);
+
+  angleInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      handleSubmit();
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (isAnswered && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      generateNewQuestion();
+    }
+  });
+
+  modeSelect.addEventListener('change', () => {
+    roundNumber = 1;
+    generateNewQuestion();
+  });
+
+  randomRotationToggle.addEventListener('change', () => {
+    generateNewQuestion();
+  });
+
+  clearHistoryBtn.addEventListener('click', () => {
+    if (confirm('기록을 모두 초기화할까요?')) {
+      history = [];
+      currentStreak = 0;
+      updateStats();
+      updateHistoryUI();
+    }
+  });
+
+  // 초기화 시작
+  generateNewQuestion();
+</script>
+
+</body>
+</html>
